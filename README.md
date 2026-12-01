@@ -45,13 +45,26 @@ Synthea CSVs ──BULK INSERT──► stg.* ──typed load──► clin.*  
 
 | File | Inefficient pattern | Efficient rewrite | LOC (ineff / eff) |
 |---|---|---|---|
-| `01_admissions` | `SELECT *`, `YEAR(START)`, `LOWER(..) OR ..` | column list, date range, `IN` matching the filtered index | 7 / 8 |
-| `02_snapshots` | cursor + nested `WHILE` loop, `NVARCHAR(36)` ids | set-based month list + one join | 21 / 15 |
-| `03_utilization` | 4 correlated subqueries, `CONVERT` on a key, `DATEDIFF` filter | one range join + conditional aggregation | 27 / 19 |
-| `04_clinical` | correlated subqueries, `ISNULL(STOP,..)`, `RTRIM(CODE) = N'..'`, text parsed per row | pre-aggregated CTEs + `OUTER APPLY TOP 1` index seek | 23 / 34 |
+| `01_admissions` | `SELECT *`, `YEAR(START)`, admission rule in a scalar UDF | column list, date range, `IN` matching the filtered index | 7 / 8 |
+| `02_snapshots` | cursor + nested `WHILE` loop, a commit per patient, `NVARCHAR(36)` ids | set-based month list + one join | 23 / 15 |
+| `03_utilization` | 4 correlated subqueries, text id converted per probe, date and admission tests in scalar UDFs | one `CROSS APPLY` range seek + conditional aggregation | 27 / 30 |
+| `04_clinical` | correlated subqueries, "active on date" test in a scalar UDF, text parsed per row | `CROSS APPLY` range seeks + BMI pre-reduced to one row per day | 21 / 36 |
 | `05_labels` | insert all rows, then `UPDATE` with `COUNT(*) > 0` | one pass with `EXISTS` | 13 / 15 |
 | `06_training_set` | comma joins, scalar UDF, needless `DISTINCT` | ANSI joins, inline expression | 22 / 24 |
-| **Total** | | | **113 / 115** |
+| **Total** | | | **113 / 128** |
+
+The scalar UDFs live in [sql/schema/04_functions.sql](sql/schema/04_functions.sql). Each
+defaults its date to `GETDATE()`, a common legacy pattern that makes SQL Server unable to
+inline it, so every call runs separately and keeps the query on a single thread.
+`fn_is_admission` also runs a lookup query against `dbo.encounter_class_rules` on every call.
+
+Measured on this setup (Docker, 4 CPUs, `--runs 5`): about 97 s per inefficient run vs.
+about 3.3 s per efficient run (about 30x), and about 9 minutes for the whole benchmark.
+The inefficient SQL is deliberately kept runnable: per-row commits in 02 took about 12
+minutes per run, and wrapping the indexed `PATIENT` / `CODE` columns in functions in
+03/04 scanned the whole table for every snapshot row (hours per run).
+`00_create_db.sql` sets `MAXDOP = 4` to match the container's 4-CPU limit, which made
+both variants 2-4x faster.
 
 LOC = non-blank lines once comments are removed (`count_loc` in
 [pipeline/sql_runner.py](pipeline/sql_runner.py)). The efficient SQL is **not shorter
@@ -80,6 +93,8 @@ pipeline/
 - [docs/running-the-experiment.md](docs/running-the-experiment.md): setup, why we use
   Docker, how to benchmark, what gets measured, and how to get reliable numbers
 - [docs/glossary.md](docs/glossary.md): SQL and benchmarking terms used in this project
+- [docs/benchmark-log.md](docs/benchmark-log.md): every run so far, the final 5-run
+  results, and what they show
 
 ## Running it (once Docker is available)
 

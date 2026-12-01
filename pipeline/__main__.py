@@ -26,6 +26,13 @@ def setup_database() -> None:
     sep = "\\" if "\\" in data_dir or ":" in data_dir else "/"
     replacements = {"'/data/": f"'{data_dir}{sep}"}
     print(f"  CSV folder (as seen by SQL Server): {data_dir}")
+    # SQL Server on Linux (the Docker container) rejects CODEPAGE = '65001'; 'RAW' is the only
+    # value it accepts. RAW copies bytes as-is, so accented names in stg.patients stay UTF-8
+    # bytes, but those columns (FIRST, LAST, BIRTHPLACE, ...) are never copied into clin.*.
+    platform = runner.conn.cursor().execute("SELECT host_platform FROM sys.dm_os_host_info").fetchval()
+    if platform == "Linux":
+        replacements["CODEPAGE = '65001'"] = "CODEPAGE = 'RAW'"
+    print(f"  server platform: {platform}")
     try:
         for f in load_sql_files(config.SCHEMA_DIR):
             print(f"  running {f.name}")

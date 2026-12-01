@@ -2,7 +2,8 @@
    Anti-patterns:
      - old-style comma joins, with join conditions mixed into WHERE
      - CONVERT(NVARCHAR(36), p.Id) = s.patient_id: the patients PK can't be seeked
-     - dbo.fn_age_years(): a scalar UDF called per row (not inlined below compat level 150)
+     - dbo.fn_age_years(): a scalar UDF called per row; it can't be inlined (see
+       04_functions.sql), so it also forces the whole query onto a single thread
      - DISTINCT on rows that are already unique: an extra sort/hash for nothing
      - ORDER BY ordinal position (1, 2): fragile
    The output columns, types and order must match efficient/06 exactly.

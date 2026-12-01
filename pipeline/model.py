@@ -35,6 +35,7 @@ TARGET = "label"
 
 
 def time_split(df: pd.DataFrame, train_end: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Split by snapshot date, never at random, so the model never sees the future."""
     cutoff = pd.Timestamp(train_end)
     dates = pd.to_datetime(df["snapshot_date"])
     return df[dates < cutoff], df[dates >= cutoff]
@@ -49,7 +50,9 @@ class AdmissionRateModel:
             ("clf", HistGradientBoostingClassifier(
                 max_iter=300,
                 learning_rate=0.05,
-                class_weight="balanced",    # admissions are about 1-2% of rows
+                # No class_weight: admissions are only ~1-2% of rows, and "balanced" would
+                # upweight them ~50x, inflating every probability. The monthly rate is the
+                # SUM of probabilities, so it needs calibrated probabilities, not reweighted ones.
                 random_state=seed,          # fixed seed, so both variants get identical training
             )),
         ])
@@ -91,6 +94,3 @@ class AdmissionRateModel:
                 (rates["predicted_per_1000"] - rates["actual_per_1000"]).abs().mean()
             ),
         }
-
-
-    """Split by snapshot date, never at random, so the model never sees the future."""
