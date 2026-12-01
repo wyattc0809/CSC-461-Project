@@ -115,3 +115,17 @@ python -m pipeline --runs 5 --cold   # benchmark with caches cleared before ever
 2. **Model table:** AUROC, PR-AUC, Brier score and monthly-rate MAE for each variant,
    with an `identical` column. Every value in it must be `True`.
 3. **Fingerprint:** a hash of the training set, the same for both variants.
+
+
+Final Benchmark Run
+
+Query Performance (Median of 5 Runs)
+
+Query             Inefficient (ms)      Efficient (ms)    Speedup
+01_admissions          318                   32              10.1x
+02_snapshots           4,041                 288             14.0x
+03_utilization         66,279                419             158.4x
+04_clinical            24,420                1,044           23.4x
+05_labels              222                   191             1.2x
+06_training_set        2,109                 1,314           1.6x
+Total                  97,387                3,287           29.6x
