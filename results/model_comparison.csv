@@ -1,0 +1,5 @@
+,inefficient,efficient,identical
+auroc,0.715339,0.715339,True
+pr_auc,0.148922,0.148922,True
+brier,0.013571,0.013571,True
+monthly_rate_mae_per_1000,3.614122,3.614122,True
