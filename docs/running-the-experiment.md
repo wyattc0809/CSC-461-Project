@@ -1,10 +1,8 @@
 # Running the experiment
 
 How to set up the database and benchmark the inefficient and efficient SQL against each
-other. For the terms used here, see [glossary.md](glossary.md).
-
-> **Status:** the pipeline has not yet been run against a real database. Expect a few
-> fixes during the first `--setup` run.
+other. The final results are in [the README](../README.md#final-results) and
+[results/report.md](../results/report.md).
 
 ## Why Docker
 
@@ -32,9 +30,9 @@ change too.
 ## Get the dataset
 
 The CSVs are not in git because they're too large for GitHub. Get the dataset zip from
-the team and extract it into `Synthea_Healthcare_Dataset/`. See
-[the dataset README](../Synthea_Healthcare_Dataset/README.md) for the five files the
-pipeline needs.
+the team and extract it into `Synthea_Healthcare_Dataset/` at the repo root. The pipeline
+loads five of its files: `patients.csv`, `encounters.csv`, `conditions.csv`,
+`medications.csv` and `observations.csv`. The folder is gitignored.
 
 ## Steps
 
@@ -42,14 +40,19 @@ Run these from the repo root.
 
 **1. Configure and start SQL Server**
 
+Create a file named `.env` in the repo root containing one line:
+
+```
+MSSQL_SA_PASSWORD=<strong password>
+```
+
+Use 8+ characters, with upper case, lower case, a digit and a symbol. `.env` is
+gitignored, so never commit it. Then:
+
 ```bash
-cp .env.example .env        # PowerShell / cmd: copy .env.example .env
 docker compose up -d
 pip install -r requirements.txt
 ```
-
-In `.env`, set `MSSQL_SA_PASSWORD` to a strong password: 8+ characters, with upper
-case, lower case, a digit and a symbol. `.env` is gitignored, so never commit it.
 
 **2. Load the database (first time only)**
 
@@ -123,10 +126,9 @@ versions produce the same data.
   with "Include Actual Execution Plan" to see why it is fast or slow (seeks vs. scans,
   join types, row estimates).
 
-## Still to do
+## What was run for the final results
 
-- [ ] Get Docker and the ODBC driver working on at least one machine
-- [ ] Do the first real `--setup` run and fix what breaks
-- [ ] Confirm the equivalence check passes
-- [ ] Decide whether to alternate the run order
-- [ ] Collect warm and cold reports for the write-up
+- `python -m pipeline --runs 5` (warm cache), in Docker on Windows with the 4-CPU limit.
+- The equivalence check passed. Both training sets have 113,603 rows and fingerprint
+  `5f46cd9272c1b590`.
+- Cold-cache runs and an alternating run order were not part of the final results.
